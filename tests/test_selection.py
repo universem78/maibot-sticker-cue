@@ -115,6 +115,27 @@ class SelectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(indices, sorted(set(indices)))
         return seq[1:-3]
 
+    async def test_reference_window(self):
+        for lang, body in [
+            ("English", "that one from earlier"),
+            ("日本語", "さっきの"),
+            ("한국어", "아까 그거"),
+            ("繁體中文", "剛才那張"),
+        ]:
+            for scope, history_mode, count in [
+                ("原有规则", "跟随策略", 6),
+                ("多语言", "跟随策略", 12),
+                ("自选语言", "跟随策略", 12),
+                ("多语言", "最近 6 条", 6),
+            ]:
+                await self.arm()
+                self.cfg.incoming.language_scope = scope
+                self.cfg.incoming.languages = [lang]
+                self.cfg.compatibility.selection_history = history_mode
+                hist = history()
+                hist[-1]["parts"][0]["text"] += body
+                self.assertEqual(await self.pick(batch(hist)), hist[-count:])
+
     async def test_exact_window_and_statistics(self):
         for setting, expected in [("最近 6 条", 6), ("最近 12 条", 12), ("完整上下文", 0)]:
             self.cfg.compatibility.selection_history = setting

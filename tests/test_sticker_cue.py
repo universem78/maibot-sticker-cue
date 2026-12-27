@@ -445,7 +445,7 @@ class CueTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.run_hook(after()))
         self.assertIn("所有提醒场景均已关闭", (await self.bot.get_config_widget_state())["summary"].text)
         await self.bot.on_config_widget_action("preview")
-        self.assertEqual((await self.bot.get_config_widget_state())["example"].text.count("→ 跳过"), 5)
+        self.assertEqual((await self.bot.get_config_widget_state())["example"].text.count("→ 跳过"), 9)
 
     async def test_other_session_has_no_cooldown_from_previous_request(self):
         self.assertFalse(await self.run_hook([result("send_emoji"), *replies(4), message()], session_id="A"))
@@ -479,7 +479,7 @@ class CueTests(unittest.IsolatedAsyncioTestCase):
         cfg = rebuild_plugin_config_data(self.bot.get_default_config(), old)
         self.bot.set_plugin_config(cfg)
         self.assertFalse(self.bot.config.plugin.enabled)
-        self.assertEqual(self.bot.config.plugin.config_version, "1.3.0")
+        self.assertEqual(self.bot.config.plugin.config_version, "1.4.0")
         self.assertTrue(self.bot.config.compatibility.compact_hints)
         self.assertEqual(self.bot.config.compatibility.selection_history, "跟随策略")
         self.assertEqual(self.bot.config.policy.mode, "均衡")

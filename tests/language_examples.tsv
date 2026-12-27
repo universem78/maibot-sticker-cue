@@ -1,0 +1,181 @@
+id	category	expected	text
+zh-Hans-01	索图	D	来个表情包
+zh-Hans-02	索图	D	可以发个表情包吗？
+zh-Hans-03	索图	D	求一张猫猫表情包
+zh-Hans-04	索图	D	用表情包回复我
+zh-Hans-05	索图	D	给我来一张「开心」表情包吧
+zh-Hans-06	斗图	S	来斗图
+zh-Hans-07	斗图	S	[表情包：猫猫蹦迪]
+zh-Hans-08	接梗	J	哈哈
+zh-Hans-09	接梗	J	笑死我了
+zh-Hans-10	接梗	J	好耶！
+zh-Hans-11	接梗	J	xswl
+zh-Hans-12	接梗	J	[捂脸]
+zh-Hans-13	拒绝	N	别发图
+zh-Hans-14	拒绝	N	只回文字就好
+zh-Hans-15	拒绝	N	不要表情包😂😂
+zh-Hans-16	拒绝	N	哈哈，别再斗图了
+zh-Hans-17	撤回	N	来个表情包，算了
+zh-Hans-18	撤回	N	发个表情包吧，先不用了哈哈
+zh-Hans-19	严肃	N	我在医院😂😂
+zh-Hans-20	严肃	N	出车祸了，哈哈
+zh-Hans-21	严肃	N	哈哈，刚刚失业了
+zh-Hans-22	讨论或对象	N	怎么发表情包？
+zh-Hans-23	讨论或对象	N	他说「来个表情包」
+zh-Hans-24	讨论或对象	N	我刚发了个表情包
+zh-Hans-25	讨论或对象	N	发个表情包给他
+zh-Hans-26	歧义或无关	N	买一套贴纸
+zh-Hans-27	歧义或无关	N	我发现一个表情包
+zh-Hans-28	歧义或无关	N	今天吃草
+zh-Hans-29	歧义或无关	N	`来个表情包`
+zh-Hans-30	歧义或无关	N	https://example.test/哈哈
+zh-Hant-01	索图	D	來張貼圖吧
+zh-Hant-02	索图	D	發個表情包
+zh-Hant-03	索图	D	可以傳一張貼圖給我嗎？
+zh-Hant-04	索图	D	用貼圖回我
+zh-Hant-05	索图	D	畀張梗圖我呀
+zh-Hant-06	斗图	S	來鬥圖
+zh-Hant-07	斗图	S	[emoji]
+zh-Hant-08	接梗	J	哈哈哈
+zh-Hant-09	接梗	J	笑死我了
+zh-Hant-10	接梗	J	繃不住了
+zh-Hant-11	接梗	J	笑噴了
+zh-Hant-12	接梗	J	好好笑
+zh-Hant-13	拒绝	N	別發圖
+zh-Hant-14	拒绝	N	唔好發圖
+zh-Hant-15	拒绝	N	哈哈，請勿傳貼圖
+zh-Hant-16	拒绝	N	不要貼圖😂😂
+zh-Hant-17	撤回	N	來張貼圖，算了
+zh-Hant-18	撤回	N	發個表情包，唔使喇哈哈
+zh-Hant-19	严肃	N	我剛出車禍了😂😂
+zh-Hant-20	严肃	N	我住院了，哈哈
+zh-Hant-21	严肃	N	家人過世了😂😂
+zh-Hant-22	讨论或对象	N	貼圖要怎麼傳？
+zh-Hant-23	讨论或对象	N	佢話「畀張梗圖我」
+zh-Hant-24	讨论或对象	N	我啱啱傳咗張貼圖
+zh-Hant-25	讨论或对象	N	傳張貼圖畀佢
+zh-Hant-26	歧义或无关	N	買一套貼紙
+zh-Hant-27	歧义或无关	N	這張圖是誰畫的？
+zh-Hant-28	歧义或无关	N	好想畫一張插圖
+zh-Hant-29	歧义或无关	N	貼圖商店
+zh-Hant-30	歧义或无关	N	你有冇見到個檔案？
+en-01	索图	D	Send me a sticker.
+en-02	索图	D	Can you send a sticker?
+en-03	索图	D	Reply with a sticker, please!
+en-04	索图	D	Please send me a cat sticker
+en-05	索图	D	Ｓｅｎｄ　ｍｅ　ａ　ｓｔｉｃｋｅｒ！
+en-06	斗图	S	Let's have a sticker battle!
+en-07	斗图	S	[emoji]
+en-08	接梗	J	hahaha!
+en-09	接梗	J	LOL!
+en-10	接梗	J	lmao
+en-11	接梗	J	ROFL
+en-12	接梗	J	😂
+en-13	拒绝	N	No stickers, please
+en-14	拒绝	N	Text only please
+en-15	拒绝	N	Don't send stickers 😂😂
+en-16	拒绝	N	Stop sending memes haha
+en-17	撤回	N	Send me a sticker, never mind
+en-18	撤回	N	Send a sticker. Actually, don't 😂😂
+en-19	严肃	N	I'm in the hospital 😂😂
+en-20	严肃	N	My dog died 😂😂
+en-21	严肃	N	I just lost my job lol
+en-22	讨论或对象	N	How can I send a sticker?
+en-23	讨论或对象	N	"She said ""send me a sticker"""
+en-24	讨论或对象	N	I sent you a sticker
+en-25	讨论或对象	N	Send a sticker to him
+en-26	歧义或无关	N	Is this a car sticker?
+en-27	歧义或无关	N	I have no stickers
+en-28	歧义或无关	N	loLlypop
+en-29	歧义或无关	N	Let's play LoL
+en-30	歧义或无关	N	https://example.test/lol
+ja-01	索图	D	スタンプ送って
+ja-02	索图	D	スタンプを送ってください
+ja-03	索图	D	スタンプで返して
+ja-04	索图	D	猫のスタンプちょうだい
+ja-05	索图	D	スタンプを一つ送ってくれる？
+ja-06	斗图	S	スタンプ合戦しよう
+ja-07	斗图	S	[emoji]
+ja-08	接梗	J	www
+ja-09	接梗	J	ｗｗｗ
+ja-10	接梗	J	大草原ｗｗｗ
+ja-11	接梗	J	めっちゃ笑った
+ja-12	接梗	J	ワロタ
+ja-13	拒绝	N	スタンプは要らない
+ja-14	拒绝	N	文字だけでお願い
+ja-15	拒绝	N	スタンプ送らないで😂😂
+ja-16	拒绝	N	もう画像はやめて😂😂
+ja-17	撤回	N	スタンプ送って、やっぱりいい
+ja-18	撤回	N	スタンプお願い、やっぱりやめて😂😂
+ja-19	严肃	N	入院した😂😂
+ja-20	严肃	N	事故に遭った😂😂
+ja-21	严肃	N	家族が亡くなった😂😂
+ja-22	讨论或对象	N	スタンプの送り方は？
+ja-23	讨论或对象	N	「スタンプ送って」って言われた
+ja-24	讨论或对象	N	スタンプ送ったよ
+ja-25	讨论或对象	N	彼にスタンプを送って
+ja-26	歧义或无关	N	草
+ja-27	歧义或无关	N	w
+ja-28	歧义或无关	N	www.example.test
+ja-29	歧义或无关	N	スタンプラリーに行こう
+ja-30	歧义或无关	N	庭の草を刈る
+ko-01	索图	D	이모티콘 보내줘
+ko-02	索图	D	이모티콘 하나 보내 주세요
+ko-03	索图	D	스티커 좀 보내 줘
+ko-04	索图	D	이모티콘으로 답해줘
+ko-05	索图	D	고양이 이모티콘 하나만 보내줄래?
+ko-06	斗图	S	이모티콘 대결하자
+ko-07	斗图	S	[emoji]
+ko-08	接梗	J	ㅋㅋㅋ
+ko-09	接梗	J	ㅎㅎㅎ
+ko-10	接梗	J	ᄏᄏᄏ
+ko-11	接梗	J	너무 웃겨ㅋㅋ
+ko-12	接梗	J	빵 터졌어
+ko-13	拒绝	N	이모티콘 보내지 마
+ko-14	拒绝	N	글로만 답해 줘
+ko-15	拒绝	N	스티커 그만 보내😂😂
+ko-16	拒绝	N	이모티콘은 싫어ㅋㅋㅋ
+ko-17	撤回	N	이모티콘 보내줘 아니 됐어
+ko-18	撤回	N	스티커 보내줘 아냐 취소할게😂😂
+ko-19	严肃	N	입원했어😂😂
+ko-20	严肃	N	사고 났어😂😂
+ko-21	严肃	N	가족이 돌아가셨어😂😂
+ko-22	讨论或对象	N	이모티콘 어떻게 보내?
+ko-23	讨论或对象	N	친구가 “스티커 보내줘”라고 했어
+ko-24	讨论或对象	N	내가 이모티콘 보냈어
+ko-25	讨论或对象	N	걔한테 스티커 보내줘
+ko-26	歧义或无关	N	스티커 샀어
+ko-27	歧义或无关	N	ㅋ
+ko-28	歧义或无关	N	ㅎㅎ
+ko-29	歧义或无关	N	ㅋㅋ.com
+ko-30	歧义或无关	N	스티커 가격 얼마야?
+mixed-01	索图	D	来个 sticker 吧
+mixed-02	索图	D	Send me a 表情包
+mixed-03	索图	D	貼圖 please
+mixed-04	索图	D	スタンプ发一个给我
+mixed-05	索图	D	이모티콘 发一个吧
+mixed-06	斗图	S	来场 sticker battle 吧
+mixed-07	斗图	S	[emoji] 哈哈
+mixed-08	接梗	J	哈哈 lol
+mixed-09	接梗	J	太好笑了ㅋㅋㅋ
+mixed-10	接梗	J	www 笑死
+mixed-11	接梗	J	hahaha 笑死我了
+mixed-12	接梗	J	好耶🤣
+mixed-13	拒绝	N	no stickers 哈哈
+mixed-14	拒绝	N	只要 text，別傳貼圖
+mixed-15	拒绝	N	スタンプ送らないで，哈哈
+mixed-16	拒绝	N	이모티콘 보내지 마 😂😂
+mixed-17	撤回	N	来个表情包，never mind
+mixed-18	撤回	N	發個表情包，やっぱりやめて😂😂
+mixed-19	严肃	N	哈哈，I'm in the hospital
+mixed-20	严肃	N	家族が亡くなった，哈哈
+mixed-21	严肃	N	입원했어，笑死
+mixed-22	讨论或对象	N	"怎么翻译 ""send me a sticker""？"
+mixed-23	讨论或对象	N	他說「スタンプ送って」
+mixed-24	讨论或对象	N	I just sent a 表情包
+mixed-25	讨论或对象	N	send a 表情包给他
+mixed-26	歧义或无关	N	这个 sticker pack 真贵
+mixed-27	歧义或无关	N	LoL 攻略
+mixed-28	歧义或无关	N	www.example.test/草
+mixed-29	歧义或无关	N	把 sticker.png 发我
+mixed-30	歧义或无关	N	今天的会改到 3pm
