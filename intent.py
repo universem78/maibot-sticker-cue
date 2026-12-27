@@ -1,10 +1,13 @@
 """本地判断当前来信的意图。是否在和麦麦说话仍由正常的聊天决策判断。"""
 
 import re
-import unicodedata
+from typing import NamedTuple
 
+from . import languages as lang
 from .compat import Scene
+from .guards import META, dangerous, veto
 from .settings import Incoming
+from .text_views import literal, normalize, words
 
 # 区分选择问句与拒绝。例如“能不能发”和“不能发”需要不同处理。
 CHOICE = re.compile(r"能不能|可不可以|敢不敢|要不要|行不行|愿不愿意|想不想")
@@ -24,7 +27,6 @@ SERIOUS = re.compile(
 )
 DISTRESS = re.compile(r"去世|逝世|自杀|自残|轻生|跳楼|霸凌|抑郁|住院|急救|葬礼|伤亡|车祸|遇难|丧失亲人|抢救")
 QUOTED = re.compile(r'“[^”]*(?:”|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|‘[^’]*(?:’|$)|"[^"]*(?:"|$)')
-SPACE = re.compile(r"[\s\u200b-\u200f\u2060\ufeff]+")
 SEPARATORS = re.compile(r"[,。.!?~、…;:]+")
 STICKER = re.compile(r"\[表情包|【表情包|\[消息类型\]表情包|\[emoji\]", re.IGNORECASE)
 CAPTION = re.compile(
@@ -32,7 +34,16 @@ CAPTION = re.compile(
     r"【(?:表情包|动画表情|emoji|图片|动图|照片|视频)[^【】]*】",
     re.IGNORECASE,
 )
-AUTO_DESCRIPTION = re.compile(r"^\[(?:动图(?:描述)?|图片|图片描述|视频描述)\]\s*")
+# 只有独立的媒体标签才会开启无结束标记的说明。保留「[图片：猫] 来个表情包」后半句。
+_MEDIA = r"(?:动图|動圖|图片|圖片|视频|視頻|照片|动画|動畫|動画|画像)(?:描述|说明|說明|説明)?"
+AUTO_DESCRIPTION = re.compile(rf"\[{_MEDIA}\]|【{_MEDIA}】|［{_MEDIA}］")
+# 仅隔开紧贴附件的独立客套语，避免「不用谢 [动图]」被拼成「不…用…图」。
+# 真实排除词仍匹配原文。不要放宽「不要紧跟着发图」等完整句子。
+COURTESY = re.compile(
+    r"(?:^|(?<=[,，.。!?！？;；:：、…~]))\s*(?:不用[谢謝]|不要[紧緊]|no (?:problem|worries)|stop by)"
+    + rf"(?=\s*{AUTO_DESCRIPTION.pattern})",
+    re.IGNORECASE,
+)
 DISCUSSION = re.compile(
     r"怎么|如何|为什么|为啥|咋|干嘛|是什么意思|什么意思|啥意思|翻译|教程|命令|指令|"
     r"功能|设置|插件|代码|配置|开关|权限|软件|上传|下载|保存|删除|禁用|关闭|关掉|屏蔽|生成器|发送失败|"
@@ -76,6 +87,11 @@ JOKE = re.compile(
     r"太(?:好笑|逗|搞笑)了|蚌埠住了|笑拉了|[😂🤣]{2,}"
 )
 LAUGH = re.compile(r"(?:h{3,}|23{2,}|xswl|awsl|笑亖|乐了|笑晕|乐疯了|绝了|好好笑|笑哭|[😂🤣])", re.IGNORECASE)
+# 繁体单选仅复用写法相同的反应，不同时启用全部简体词。
+SHARED_JOKE = re.compile(
+    r"哈{2,}|嘿嘿|嘻嘻|笑死|好耶|嘴硬|急了|破防|戳了戳|笑(?:不活|鼠|麻了)|太(?:好笑|逗|搞笑)了|笑拉了"
+)
+SHARED_LAUGH = re.compile(r"(?:h{3,}|23{2,}|xswl|awsl|笑亖|好好笑|笑哭)", re.IGNORECASE)
 # QQ 小表情也可能是普通文本。只认整句的轻松反应，不从正文中的单个表情推断语境。
 FACE = re.compile(
     r"(?:\[(?:得意|调皮|偷笑|憨笑|抠鼻|坏笑|斜眼笑|笑哭|大笑|拍手|偷看|捂脸|吃瓜|无眼笑|狂笑|"
@@ -83,24 +99,70 @@ FACE = re.compile(
 )
 
 
-def normalize(text: str) -> str:
-    return SPACE.sub("", unicodedata.normalize("NFKC", text))
+class Hit(NamedTuple):
+    scene: Scene
+    request: lang.Request | None = None
 
 
 def blocked(text: str, config: Incoming) -> bool:
-    """排除词也检查引文和媒体描述。拒绝和严肃信号优先。"""
+    """引文、媒体说明、原消息和已发送的回复共用同一套保护。"""
+    if len(text) > 4096:
+        return True
     normalized = normalize(text)
-    if DISTRESS.search(normalized) or SERIOUS.search(CHOICE.sub("可以", normalized)):
+    if DISTRESS.search(normalized):
         return True
     if config.skip_words:
         folded = normalized.casefold()
-        return any((key := normalize(word).casefold()) and key in folded for word in config.skip_words)
-    return False
+        if any((key := normalize(word).casefold()) and key in folded for word in config.skip_words):
+            return True
+    check = COURTESY.sub("好的", text) if any(mark in text for mark in "[【［") else text
+    compact = normalized if check == text else normalize(check)
+    return bool(SERIOUS.search(CHOICE.sub("可以", compact))) or veto(CHOICE.sub("可以", check))
 
 
-def classify(body: str, config: Incoming, *, typed_sticker: bool = False) -> Scene | None:
-    """输出唯一场景。表情组件和画面描述不能自行获得索图特权。"""
-    if len(body) > 4096 or body.startswith(("【合并转发", "[合并转发", "\x60\x60\x60", "<message ")):
+def distress(text: str) -> bool:
+    return bool(DISTRESS.search(normalize(text)) or dangerous(text))
+
+
+SINGLE_QUOTE = re.compile(r"(?<![a-zA-Z])'[^']*(?:'|$)")
+UNSAFE_START = ("【合并转发", "[合并转发", "```", "<message ", ">", "＞", "/", "／")
+COMMAND = re.compile(r"^[!！.][a-zA-Z0-9_]")
+BROKEN_CAPTION = re.compile(r"[\[【](?:表情包|动画表情|emoji|图片|动图|照片|视频)", re.IGNORECASE)
+PUNCT = " ,。.!?~、…;:"
+LAUGHING = re.compile(r"[😂🤣]\ufe0f?")
+ADDRESS = re.compile(
+    r"(?:@|[给給](?:小[\u4e00-\u9fff]|老[\u4e00-\u9fff]|群里|群裡|其他人)|给(?:他|她|别人|朋友)|給(?:他|她|別人|朋友)|(?:发|傳|送)给(?!我)|轉給|转给)"
+)
+
+
+def _chinese_request(text: str, clauses: list[str]) -> bool:
+    return "表情包" in text and (
+        any(
+            REQUEST.fullmatch(part) or REVERSED_REQUEST.fullmatch(part) or USE_STICKER.fullmatch(part)
+            for part in clauses
+        )
+        or bool(REVERSED_REQUEST.fullmatch("".join(clauses)))
+    )
+
+
+def _extended(value: str, enabled: tuple[str, ...]) -> lang.Request | None:
+    # 笑声是修饰，不能在用户关闭索图后绕道触发。混合句默认不能越过间隔。
+    text = LAUGHING.sub(" ", value).strip(PUNCT)
+    match = lang.request(text, enabled)
+    if match:
+        return match
+    parts = [part.strip() for part in SEPARATORS.split(text) if part.strip()]
+    if len(parts) == 2 and any(
+        lang.request(part, enabled) and (JOKE.fullmatch(other) or lang.joke(other, enabled))
+        for part, other in (parts, parts[::-1])
+    ):
+        return lang.Request.LIMITED
+    return None
+
+
+def identify(body: str, config: Incoming, *, typed_sticker: bool = False) -> Hit | None:
+    """按拒绝、索图、斗图、接梗的优先级判定。保留索图的来源供频率检查。"""
+    if len(body) > 4096 or body.startswith(UNSAFE_START) or COMMAND.match(body):
         return None
     if len(body) > config.max_chars and not (
         body.startswith(("[表情包", "【表情包")) or (typed_sticker and AUTO_DESCRIPTION.match(body))
@@ -109,28 +171,61 @@ def classify(body: str, config: Incoming, *, typed_sticker: bool = False) -> Sce
     if blocked(body, config):
         return None
     if AUTO_DESCRIPTION.match(body):
-        return Scene.STICKER if typed_sticker else None
-    # 保留被引用词语所占的位置，允许“发个「开心」表情包”，不解析引文里的动作。
-    spoken = QUOTED.sub("◇", body)
+        return Hit(Scene.STICKER) if typed_sticker else None
+    spoken = SINGLE_QUOTE.sub("◇", QUOTED.sub("◇", body))
+    # Read GIF 等插件的说明可能紧跟在用户的文字后。说明没有结束标记，
+    # 所以只从标记以前取正向证据。上面的拒绝与排除词仍检查整条原文。
+    if description := AUTO_DESCRIPTION.search(spoken):
+        spoken = spoken[: description.start()].rstrip()
+    if "`" in spoken or "\n>" in spoken:
+        return None
     sticker = typed_sticker or bool(STICKER.search(spoken))
     spoken = CAPTION.sub("，", spoken)
-    if re.search(r"[\[【](?:表情包|动画表情|emoji|图片|动图|照片|视频)", spoken, re.IGNORECASE):
-        # 不完整的图注不能被解析成命令。
-        return Scene.STICKER if sticker else None
+    if BROKEN_CAPTION.search(spoken):
+        return Hit(Scene.STICKER) if sticker else None
     text = CHOICE.sub("可以", normalize(spoken))
-    if DISCUSSION.search(text):
+    value = words(spoken)
+    if DISCUSSION.search(text) or META.search(value):
         return None
+    enabled = config.active_languages
+    legacy = config.language_scope == "原有规则"
+    cn = legacy or lang.CN in enabled
     clauses = [part for part in SEPARATORS.split(text) if part]
-    if "表情包" in text and (
-        any(
-            REQUEST.fullmatch(part) or REVERSED_REQUEST.fullmatch(part) or USE_STICKER.fullmatch(part)
-            for part in clauses
-        )
-        or REVERSED_REQUEST.fullmatch("".join(clauses))
+    if cn and _chinese_request(text, clauses):
+        if ADDRESS.search(text) or re.search(r"(?:给|給|发给|傳給).{1,10}(?:他|她|别人|朋友|小明)", text):
+            return None
+        return Hit(Scene.DIRECT, lang.Request.ORIGINAL)
+    if enabled and (match := _extended(value, enabled)):
+        return Hit(Scene.DIRECT, match)
+    if sticker or (cn and "斗图" in text and any(GAME.fullmatch(part) for part in clauses)):
+        return Hit(Scene.STICKER)
+    reaction = lang.mixed_reaction(value, enabled, GAME, LAUGH if cn else SHARED_LAUGH) if enabled else ""
+    if enabled and (lang.game(value, enabled) or reaction == "game"):
+        return Hit(Scene.STICKER)
+    if FACE.fullmatch(text) or (legacy and any(part in ("😂", "🤣") for part in clauses)):
+        return Hit(Scene.JOKE)
+    # 在未识别的外语正文中，两个笑脸也可能只是在缓和语气。保留旧版范围原行为。
+    candidate = text if legacy else LAUGHING.sub("◇", text)
+    search, whole = (JOKE, LAUGH) if cn else (SHARED_JOKE, SHARED_LAUGH)
+    if (cn or lang.TW in enabled) and (
+        search.search(candidate) or any(whole.fullmatch(part) for part in SEPARATORS.split(candidate))
     ):
-        return Scene.DIRECT
-    if sticker or ("斗图" in text and any(GAME.fullmatch(part) for part in clauses)):
-        return Scene.STICKER
-    if FACE.fullmatch(text) or JOKE.search(text) or any(LAUGH.fullmatch(part) for part in clauses):
-        return Scene.JOKE
+        return Hit(Scene.JOKE)
+    if enabled and (
+        lang.REACTION.fullmatch(body.strip())
+        or literal(body) in lang.EMOTICONS
+        or lang.joke(value, enabled)
+        or reaction == "joke"
+    ):
+        return Hit(Scene.JOKE)
+    if config.extra_jokes and not typed_sticker and body == spoken:
+        key = literal(body)
+        if any(key == literal(phrase) for phrase in config.extra_jokes):
+            return Hit(Scene.JOKE)
     return None
+
+
+def classify(body: str, config: Incoming, *, typed_sticker: bool = False) -> Scene | None:
+    """兼容原来的分类入口。"""
+    hit = identify(body, config, typed_sticker=typed_sticker)
+    return hit.scene if hit else None

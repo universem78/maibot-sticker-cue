@@ -1,7 +1,7 @@
 # 示例使用全新安装的默认值。实际设置保存在宿主生成的 config.toml 中。
 [plugin]
 enabled = true
-config_version = "1.3.0"
+config_version = "1.4.0"
 
 [policy]
 mode = "均衡"
@@ -12,11 +12,17 @@ follow_up_seconds = 8
 max_reply_chars = 42
 
 [incoming]
+# 原有规则 / 多语言 / 自选语言
+language_scope = "原有规则"
+# 仅在自选时生效。可选 简体中文、繁體中文、English、日本語、한국어
+languages = ["简体中文"]
 jokes = true
 stickers = true
 direct = true
 bypass_interval = true
+bypass_new_direct = false
 max_chars = 70
+extra_jokes = []
 skip_words = []
 
 [compatibility]

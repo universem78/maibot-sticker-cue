@@ -1,10 +1,10 @@
 {
   "manifest_version": 2,
   "id": "local.sticker-cue",
-  "version": "1.3.1",
+  "version": "1.4.1",
   "name": "此处应有表情包",
   "plugin_type": "chat",
-  "description": "在接梗、斗图或被索图时，提醒麦麦考虑配一张表情包。本地判断，可调频率和选图上下文，支持试算与暂停。默认仅 QQ，不额外调用模型。",
+  "description": "在接梗、斗图或被索图时提醒麦麦考虑配图。可选简繁中文、英、日、韩和混合消息。本地判断，频率可调，默认仅 QQ，不额外调用模型。",
   "changelog": "CHANGELOG.md",
   "author": {
     "name": "universem78",

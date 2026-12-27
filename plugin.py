@@ -7,15 +7,15 @@ from typing import ClassVar, cast
 from maibot_sdk import ConfigWidget, ConfigWidgetState, HookHandler, MaiBotPlugin
 from maibot_sdk.types import HookOrder
 
-from .compat import FINAL, SEND, STANDALONE, Route, Skip, choose_route, standard_request
-from .cues import adapt
+from .compat import FINAL, SEND, STANDALONE, Route, Skip, choose_route, planner_language
+from .cues import apply_hint, decide
 from .selection import SelectionWindow, selection_window
 from .settings import Settings
 from .signals import StickerSignals
 
 
 def _preview(settings: Settings, route: Route) -> str:
-    """让五组虚构的消息走真实判断逻辑。仅在手动点击时运行，不读取会话。"""
+    """让九组虚构的消息走真实判断逻辑。仅在手动点击时运行，不读取会话。"""
 
     def user(text: str) -> dict:
         return {"item_type": "UserMessageItem", "parts": [{"type": "text", "text": text}]}
@@ -29,31 +29,73 @@ def _preview(settings: Settings, route: Route) -> str:
             "meta": {"timestamp": "2026-01-01T12:00:00"},
         }
 
-    def check(history: list[dict]) -> str:
+    def check(history: list[dict], reason: str = "") -> str:
         system = {"item_type": "SystemMessageItem", "parts": []}
         last = dict(user(FINAL), meta={"timestamp": "2026-01-01T12:00:01"})
-        return "提醒" if adapt([system, *history, last], route, settings) else "跳过"
+        result = decide([system, *history, last], route, settings)
+        if result.scene:
+            return "提醒 · " + result.reason
+        detail = reason if reason and result.reason == "未匹配或已排除" else result.reason
+        return "跳过 · " + detail
 
+    config = settings.incoming
+    choices = {
+        "English": ("Send me a sticker.", "LOL", "sticker battle", "playful"),
+        "繁體中文": ("來張貼圖吧", "笑噴", "鬥圖", "調侃"),
+        "日本語": ("スタンプ送って", "笑った", "スタンプ合戦", "冗談"),
+        "한국어": ("이모티콘 보내줘", "ㅋㅋㅋ", "이모티콘 대결", "장난"),
+        "简体中文": ("来张梗图", "哈哈哈", "斗图", "打趣"),
+    }
+    active = config.active_languages
+    language = next((key for key in choices if key in active), "English")
+    sample, joke_text, game, tone = choices[language]
+    chinese = not active or "简体中文" in active
+    if chinese:
+        _, joke_text, game, tone = choices["简体中文"]
+    sample_reason = "未开启此语言" if not active else ""
     history = [reply(i) for i in range(settings.policy.replies - 1)]
     incoming = '<message msg_id="100" time="12:00:00" user="示例">' + "\n"
-    joke = user(incoming + "哈哈哈")
+    joke = user(incoming + joke_text)
     call = {
         "item_type": "FunctionCallItem",
         "tool_call": {
             "func_name": "reply",
             "call_id": "20",
-            "args": {"msg_id": "100", "expression_intent": {"tone": "打趣"}},
+            "args": {"msg_id": "100", "expression_intent": {"tone": tone}},
         },
     }
     own = user('<message msg_id="101" time="12:00:00" user="麦麦" is_self_message="true">' + "\n嘿")
-    return (
-        f"模拟使用 {route.name}\n"
-        f"次数不足时「来个表情包」→ {check([user(incoming + '来个表情包')])}\n"
-        f"间隔满足后「哈哈哈」→ {check([*history, reply(20), joke])}\n"
-        f"间隔满足后「斗图」→ {check([*history, reply(20), user(incoming + '斗图')])}\n"
-        f"短玩笑后 1 秒补图 → {check([*history, joke, call, reply(20), own])}\n"
-        f"「哈哈，别发图」→ {check([*history, reply(20), user(incoming + '哈哈，别发图')])}"
+    ready = [*history, reply(20)]
+    # 原有规则不重复演示未启用的英语。单选其他语言时，也用该语言检查时间间隔。
+    recent = dict(reply(21), tool_name=SEND)
+    time_check = (f"刚发过图「{joke_text}」", [recent, *ready, joke], "")
+    scenarios = (
+        ("次数不足时「来个表情包」", [user(incoming + "来个表情包")], "") if chinese else time_check,
+        (f"间隔满足后「{joke_text}」", [*ready, joke], ""),
+        (f"间隔满足后「{game}」", [*ready, user(incoming + game)], ""),
+        ("短玩笑后 1 秒补图 ", [*history, joke, call, reply(20), own], ""),
+        ("「哈哈，别发图」", [*ready, user(incoming + "哈哈，别发图")], "拒绝发图"),
+        (f"间隔满足后「{sample}」", [*ready, user(incoming + sample)], sample_reason),
+        (f"次数不足时「{sample}」", [user(incoming + sample)], "") if active else time_check,
+        ("「来个表情包，never mind」", [*ready, user(incoming + "来个表情包，never mind")], "已撤回请求"),
+        ("表情包附「no stickers」", [*ready, user(incoming + "[emoji] no stickers")], "拒绝发图"),
     )
+    return "\n".join(
+        [f"模拟使用 {route.name}", *(f"{label}→ {check(seq, why)}" for label, seq, why in scenarios)]
+    )
+
+
+def _scope(settings: Settings) -> str:
+    incoming = settings.incoming
+    label = incoming.language_scope
+    if label == "自选语言":
+        label += f" {len(incoming.languages)} 种"
+    if incoming.active_languages and incoming.direct:
+        bypass = incoming.bypass_interval and incoming.bypass_new_direct
+        label += " · 新增明确索图可跳过间隔" if bypass else " · 新增索图按间隔"
+    if incoming.extra_jokes:
+        label += f" · 自定义短句 {len(incoming.extra_jokes)} 条" + ("" if incoming.jokes else "（已停用）")
+    return label
 
 
 class StickerCue(MaiBotPlugin):
@@ -125,7 +167,7 @@ class StickerCue(MaiBotPlugin):
         legacy = "" if settings.compatibility.compact_hints else " · 原版提醒"
         text = (
             f"{state} · {interval} · {follow}\n{self._status}\n试算只用已保存的设置，不会发消息。"
-            f"\n{policy.mode} · 原生选图{manual} {scope}{legacy}"
+            f"\n{policy.mode} · 原生选图{manual} {scope}{legacy}\n识别范围 · {_scope(settings)}"
         )
         example = self._example
         stats = self._selection
@@ -137,7 +179,7 @@ class StickerCue(MaiBotPlugin):
         return {
             "summary": ConfigWidgetState(text=text, tone="warning" if remaining or not active else "neutral"),
             "preview": ConfigWidgetState(
-                visible=not self._example, disabled=not active or bool(self._example)
+                visible=not self._example, disabled=not active or bool(remaining) or bool(self._example)
             ),
             "dismiss": ConfigWidgetState(visible=bool(self._example), disabled=not self._example),
             "pause": ConfigWidgetState(visible=not remaining, disabled=not active or bool(remaining)),
@@ -148,6 +190,9 @@ class StickerCue(MaiBotPlugin):
     async def on_config_widget_action(self, action_id: str) -> None:
         settings = cast(Settings, self.config)
         if action_id == "preview":
+            if not settings.plugin.enabled or monotonic() < self._pause_until:
+                self._example = ""
+                return
             fallback = {
                 "仅用 select_emoji": "select_emoji",
                 "仅用 select_emoji_with_text": "select_emoji_with_text",
@@ -157,6 +202,7 @@ class StickerCue(MaiBotPlugin):
         elif action_id == "dismiss":
             self._example = ""
         elif action_id == "pause":
+            self._example = ""
             self._selection.clear()
             self._stickers.clear()
             self._pause_until = monotonic() + 30 * 60
@@ -181,7 +227,8 @@ class StickerCue(MaiBotPlugin):
                 return {}
             items = kwargs["items"]
             limit = selection_window(settings)
-            if not standard_request(items):
+            locale = planner_language(items, extended=settings.incoming.language_scope != "原有规则")
+            if locale is None:
                 if limit and kwargs.get("item_schema_version") == 1 and kwargs.get("tool_definitions") == []:
                     platform = kwargs.get("platform", "")
                     if (
@@ -190,7 +237,7 @@ class StickerCue(MaiBotPlugin):
                         and platform.strip().lower() not in ("qq", "qq_official")
                     ):
                         return {}
-                    reduced = self._selection.select(kwargs, limit, now)
+                    reduced = self._selection.select(kwargs, limit, now, settings.incoming.active_languages)
                     if reduced:
                         return {"modified_kwargs": {**kwargs, "items": reduced}}
                 return {}
@@ -203,7 +250,8 @@ class StickerCue(MaiBotPlugin):
             incoming = settings.incoming
             if limit:
                 native = (
-                    isinstance(route, Route)
+                    locale == "zh-CN"
+                    and isinstance(route, Route)
                     and route.name == SEND
                     and route.argument == "msg_id"
                     and kwargs.get("item_schema_version") == 1
@@ -215,13 +263,18 @@ class StickerCue(MaiBotPlugin):
                 self._status = route.value
                 return {}
             self._last_route = route
-            updated = adapt(
+            decision = decide(
                 items,
                 route,
                 settings,
                 sticker_signal=lambda mid: self._stickers.matches(kwargs.get("session_id"), mid, now),
             )
-            outcome = "已建议配图" if updated else "本轮未提醒"
+            updated = apply_hint(items, route, settings, decision, locale=locale)
+            # 仅保留本轮的静态状态和数字，不复制消息、身份、语气或命中的排除词。
+            if updated and decision.scene:
+                outcome = f"已建议配图（{decision.scene.value}）"
+            else:
+                outcome = f"本轮未提醒（{decision.reason}）"
             self._status = f"最近一次普通聊天识别到 {route.name}，{outcome}。"
             if updated:
                 return {"modified_kwargs": {**kwargs, "items": updated}}

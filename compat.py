@@ -2,6 +2,7 @@
 
 import re
 from enum import Enum
+from hashlib import sha256
 from typing import NamedTuple
 
 from .settings import Compatibility
@@ -37,18 +38,41 @@ class Skip(Enum):
     TOOL = "最近一轮没有匹配的发图工具。请检查选图方式和选择器的工具可见性。"
 
 
-def standard_request(items: list[dict]) -> bool:
+# 发行包的 planner_turn_action.prompt（去首尾空白并统一 CRLF 后的 UTF-8）。
+# 只允许这四段已验证的外语原文，避免误改被动、专注、子任务或其他插件的提示。
+ACTION_DIGESTS = {
+    # 1.4.4–1.4.5
+    "88d46d01bfb24f0235b457b904653ac165c8d5873b2010aa6e6600fcdfcc9ff0": "en-US",
+    "dd033391d6c5d3106939ea75181c52d8a8f175251977c87ed5c850b0e2a6ade8": "ja-JP",
+    # 1.4.6–1.5.0
+    "544b1b3bff0b81cb663c79d9ac6f153d6c6f9d95a46b493fe47f81a89acb191b": "en-US",
+    "507e73186755ef35b7fda64ea59ca997bfd2fcb08fab70c7644ab8fa0fe5aefc": "ja-JP",
+}
+
+
+def planner_language(items: list[dict], *, extended: bool) -> str | None:
     if not isinstance(items, list) or len(items) < 3 or items[0]["item_type"] != "SystemMessageItem":
-        return False
+        return None
     last = items[-1]
     if last["item_type"] != "UserMessageItem":
-        return False
+        return None
     parts = last["parts"]
-    return (
-        len(parts) == 1
-        and parts[0]["type"] == "text"
-        and parts[0]["text"].strip().replace("\r\n", "\n") in (FINAL, FINAL_WAIT)
-    )
+    if len(parts) != 1 or parts[0]["type"] != "text":
+        return None
+    text = parts[0]["text"]
+    if not isinstance(text, str) or len(text) > 1024:
+        return None
+    final = text.strip().replace("\r\n", "\n")
+    if final in (FINAL, FINAL_WAIT):
+        return "zh-CN"
+    if extended:
+        return ACTION_DIGESTS.get(sha256(final.encode("utf-8")).hexdigest())
+    return None
+
+
+def standard_request(items: list[dict]) -> bool:
+    """保留旧版中文识别入口。"""
+    return planner_language(items, extended=False) is not None
 
 
 def _qq_directory(item: dict) -> bool:

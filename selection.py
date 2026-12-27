@@ -6,7 +6,9 @@ from typing import NamedTuple
 
 from .compat import SEND
 from .cues import MESSAGE_ID, is_reaction_notice, message
+from .languages import EN, JA, KO, TW
 from .settings import Settings
+from .text_views import words
 
 
 class Window(NamedTuple):
@@ -25,6 +27,25 @@ FIXED = {"最近 6 条": Window(6, 6), "最近 12 条": Window(12, 12)}
 REFERENCE = re.compile(
     r"刚才|刚刚|之前|前面|上面|上次|上一个|刚说|你说的|那张|那个|这样|同款|接着|再来|继续|同上"
 )
+
+
+REFERENCES = {
+    TW: re.compile(r"剛才那張|剛剛那個|前面那張|上次那張"),
+    EN: re.compile(
+        r"(?<![a-z0-9_])(?:that (?:one|sticker) from earlier|the previous sticker|the same one as before)(?![a-z0-9_])"
+    ),
+    JA: re.compile(r"さっきの|前のスタンプ|先ほどのスタンプ"),
+    KO: re.compile(r"아까 ?(?:그거|그 ?이모티콘|그 ?스티커)|이전 ?스티커"),
+}
+
+
+def _points_back(body: str, enabled: tuple[str, ...]) -> bool:
+    if REFERENCE.search(body):
+        return True
+    if not enabled or len(body) > 4096:
+        return False
+    text = words(body)
+    return any(name in enabled and pattern.search(text) for name, pattern in REFERENCES.items())
 
 
 def selection_window(settings: Settings) -> Window | None:
@@ -114,7 +135,9 @@ def _known_call(call: dict) -> bool:
     )
 
 
-def _compact(items: list[dict], plan: _Plan, window: Window) -> list[dict] | None:
+def _compact(
+    items: list[dict], plan: _Plan, window: Window, enabled: tuple[str, ...] = ()
+) -> list[dict] | None:
     """保留最近对话、指定对象及引用链。未识别的工具、消息结构和不完整调用均不动。"""
     latest = message(items[-4])
     if not latest or hash((items[-4]["meta"]["item_id"], latest.msg_id)) != plan.latest:
@@ -166,7 +189,7 @@ def _compact(items: list[dict], plan: _Plan, window: Window) -> list[dict] | Non
         msg = message(items[chat[target][0]])
         if not msg:
             return None
-        if pivot < len(ordered) - limit or msg.quote or REFERENCE.search(msg.body):
+        if pivot < len(ordered) - limit or msg.quote or _points_back(msg.body, enabled):
             limit = window.extended
             if pivot < len(ordered) - limit:
                 radius = 2 if window.normal >= 12 else 1
@@ -257,11 +280,17 @@ class SelectionWindow:
         call_id = calls[0].get("call_id")
         if not isinstance(call_id, str) or not call_id.strip():
             return
-        msg_id = str(calls[0]["args"].get("msg_id", ""))
+        # 只精简已核验的 1.3 原生协议。其他会话或扩展工具的参数语义未知。
+        args = calls[0].get("args")
+        if not isinstance(args, dict) or args.keys() != {"msg_id"}:
+            return
+        msg_id = str(args["msg_id"])
         if MESSAGE_ID.fullmatch(msg_id):
             self._plans[key] = _Plan(now + self.TTL, plan.built_count, plan.latest, hash(msg_id))
 
-    def select(self, data: dict, window: Window, now: float) -> list[dict] | None:
+    def select(
+        self, data: dict, window: Window, now: float, enabled: tuple[str, ...] = ()
+    ) -> list[dict] | None:
         self._expire(now)
         key = self._key(data)
         if key is None:
@@ -275,7 +304,7 @@ class SelectionWindow:
         if not _native_task(items):
             return None
         del self._plans[key]
-        result = _compact(items, plan, window)
+        result = _compact(items, plan, window, enabled)
         if result:
             kept = {id(x) for x in result}
             self.count += 1

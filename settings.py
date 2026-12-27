@@ -1,11 +1,17 @@
 """WebUI 表单和 TOML 使用同一份配置模型。"""
 
-from typing import Literal
+from typing import Literal, get_args
 
 from maibot_sdk import Field, PluginConfigBase
+from pydantic import ConfigDict, field_validator, model_validator
+
+from .text_views import literal, valid_phrase
+
+Language = Literal["简体中文", "繁體中文", "English", "日本語", "한국어"]
+LANGUAGES = get_args(Language)
 
 
-def option(default, label: str, hint: str, *, widget: str = "", **constraints):
+def option(default, label: str, hint: str, *, widget: str = "", placeholder: str = "", **constraints):
     """Dashboard 1.9 在表单展示 hint，原始配置和其他客户端使用 description。"""
     ui = {"label": label, "hint": hint}
     if widget:
@@ -14,7 +20,7 @@ def option(default, label: str, hint: str, *, widget: str = "", **constraints):
         ui["step"] = 1
     if widget == "list":
         ui["max_items"] = constraints["max_length"]
-        ui["placeholder"] = "例如「开会」"
+        ui["placeholder"] = placeholder or "例如「开会」"
     return Field(default, description=hint, json_schema_extra=ui, **constraints)
 
 
@@ -25,8 +31,7 @@ class Switch(PluginConfigBase):
     __ui_order__ = 0
 
     enabled: bool = option(True, "启用此处应有表情包", "临时休息可用上方的暂停按钮。关闭此开关会卸载插件。")
-    # 1.3.1 只修复运行逻辑，沿用原配置格式，避免触发无意义的迁移。
-    config_version: str = Field("1.3.0", json_schema_extra={"hidden": True})
+    config_version: str = Field("1.4.0", json_schema_extra={"hidden": True})
 
 
 class Policy(PluginConfigBase):
@@ -81,9 +86,22 @@ class Policy(PluginConfigBase):
 class Incoming(PluginConfigBase):
     """独立控制收到消息时的提醒。严肃话题、拒绝发图和排除词始终优先。"""
 
+    model_config = ConfigDict(hide_input_in_errors=True)
     __ui_label__ = "接梗与索图"
     __ui_order__ = 2
 
+    language_scope: Literal["原有规则", "多语言", "自选语言"] = option(
+        "原有规则",
+        "识别范围",
+        "原有规则保留当前习惯。多语言支持简繁中文、英语、日语和韩语。拒绝和撤回始终优先。",
+        widget="select",
+    )
+    languages: list[Language] = option(
+        ["简体中文"],
+        "自选语言（仅自选时生效）",
+        "至少选一种。只影响来信和玩笑语气的识别，不改变麦麦的回复语言。",
+        widget="select",
+    )
     jokes: bool = option(True, "接文字梗", "遇到「哈哈」「笑死」「好耶」等轻松短句时，按间隔提醒。")
     stickers: bool = option(
         True, "接表情包和斗图", "识别斗图邀请、表情包标记和适配器确认的表情组件。普通图片不会自动视为斗图。"
@@ -94,7 +112,12 @@ class Incoming(PluginConfigBase):
     bypass_interval: bool = option(
         True,
         "明确索图可跳过间隔",
-        "只在开启「回应明确索图」时生效。关闭后，索图也要满足次数和分钟数。",
+        "沿用原有中文索图规则。关闭后，所有索图都要满足次数和分钟数。",
+    )
+    bypass_new_direct: bool = option(
+        False,
+        "新增索图可跳过间隔",
+        "需选多语言或自选语言，并开启明确索图跳过间隔。只限完整请求，混合、引用和省略表达仍按间隔。",
     )
     max_chars: int = option(
         70,
@@ -103,6 +126,14 @@ class Incoming(PluginConfigBase):
         ge=1,
         le=300,
     )
+    extra_jokes: list[str] = option(
+        [],
+        "自定义接梗短句",
+        "每项 2–32 字，整句匹配。三种识别范围均可用，仍受接梗开关和间隔限制。",
+        widget="list",
+        max_length=30,
+        placeholder="例如「猫猫点头」",
+    )
     skip_words: list[str] = option(
         [],
         "额外排除词（可选）",
@@ -110,6 +141,38 @@ class Incoming(PluginConfigBase):
         widget="list",
         max_length=50,
     )
+
+    @field_validator("languages")
+    @classmethod
+    def ordered_languages(cls, values: list[Language]) -> list[Language]:
+        return [name for name in LANGUAGES if name in values]
+
+    @field_validator("extra_jokes")
+    @classmethod
+    def check_phrases(cls, values: list[str]) -> list[str]:
+        seen = set()
+        for index, value in enumerate(values, 1):
+            if not valid_phrase(value):
+                raise ValueError(f"接梗短句第 {index} 项需为 2–32 字，不能有换行或隐藏字符")
+            key = literal(value)
+            if key in seen:
+                raise ValueError(f"接梗短句第 {index} 项重复")
+            seen.add(key)
+        return [x.strip() for x in values]
+
+    @model_validator(mode="after")
+    def check_languages(self):
+        if self.language_scope == "自选语言" and not self.languages:
+            raise ValueError("自选语言时请至少选择一种语言")
+        return self
+
+    @property
+    def active_languages(self) -> tuple[str, ...]:
+        if self.language_scope == "多语言":
+            return LANGUAGES
+        if self.language_scope == "自选语言":
+            return tuple(self.languages)
+        return ()
 
 
 class Compatibility(PluginConfigBase):
@@ -143,6 +206,7 @@ class Compatibility(PluginConfigBase):
 
 
 class Settings(PluginConfigBase):
+    model_config = ConfigDict(hide_input_in_errors=True)
     plugin: Switch = Field(default_factory=Switch)
     policy: Policy = Field(default_factory=Policy)
     incoming: Incoming = Field(default_factory=Incoming)
