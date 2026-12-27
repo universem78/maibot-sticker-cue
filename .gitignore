@@ -1,0 +1,24 @@
+# 每个实例的配置和备份
+/config.toml
+/config_back/
+config.toml.*
+*.bak
+*.tmp
+*.log
+.env
+.env.*
+/data/
+/logs/
+
+# Python 与本地开发环境
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
